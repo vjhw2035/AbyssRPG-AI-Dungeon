@@ -29,7 +29,8 @@ public enum EnemyWindUp
     Inferno,
     GolemLaser,
     Rockfall,
-    GroundRift
+    GroundRift,
+    HeavyPunch
 }
 
 // 적 한 마리가 턴을 넘어 기억하는 상태. 인식(EnemyPerception)과 규칙(IEnemyRule)이 함께 읽고 쓴다.
@@ -101,6 +102,20 @@ public class EnemyMemory
     public int GroundRiftStep;
     public Vector3Int GroundRiftDirection;
     public bool GroundRiftPlayerHit;
+    // 세 줄 지면 가르기: TelegraphCells 각 칸이 줄에서 몇 번째 칸인지 (1부터). 한 줄이면 비어 있다
+    public readonly System.Collections.Generic.List<int> GroundRiftCellSteps = new();
+
+    // 어느 각도 돌진(ChargeSettings.aimAnyAngle): 예고할 때 플레이어까지의 칸 차이. 돌진 선은 매번 이것으로 다시 긋는다
+    public Vector3Int ChargeAim;
+
+    // Golem2 강펀치: 쿨다운, 단계(0 예고 턴, 1 기 모은 턴), 착탄점 ◎, 반대(오른쪽) 주먹인지
+    public int HeavyPunchCooldownRemaining;
+    public int HeavyPunchStage;
+    public Vector3Int HeavyPunchTarget;
+    public bool HeavyPunchLeftFist;
+
+    // 칸은 정해졌지만 아직 빨간 칸을 그리지 않는 예고 (강펀치 1턴째). 자동 이동도 이 칸에서 멈추지 않는다
+    public bool TelegraphHidden;
 
     // 조사 (소음, 동료의 알림, 시야 가장자리 의심)
     public Vector3Int InvestigateTarget;

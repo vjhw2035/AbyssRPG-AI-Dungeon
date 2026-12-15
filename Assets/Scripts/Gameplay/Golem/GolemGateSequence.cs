@@ -7,7 +7,6 @@ using UnityEngine.Tilemaps;
 //   마력 수정이 보스 칸 → 룬 원 가운데로 날아감 → 룬 원 점등 + 룬핵 점멸 → 석문 반쯤 열림 → 열림 → 계단 칸에 포탈(4층 사막행).
 // 포탈 빛은 연출이 끝나 계단 칸에 켜질 때 처음 보인다 (보스가 쓰러진 칸에서 켜지는 순간에도 그림은 숨긴다).
 // 그림 연출만 한다. 입력·턴·전투는 멈추지 않는다.
-// 보스 방에 닫힌 석문을 못 찾으면(지금은 보스 방 4개 모두 석문이 있다. 안전장치) 아무것도 바꾸지 않고, 포탈은 보스가 죽은 칸에 그대로 열린다.
 public class GolemGateSequence : MonoBehaviour
 {
     [Header("Links")]
@@ -37,11 +36,11 @@ public class GolemGateSequence : MonoBehaviour
 
     [Header("Messages (DungeonEntityPlacer message is left empty in this scene)")]
     [SerializeField] private string openedMessage = "The stairs to Floor 4 are open.";
-    [Tooltip("Boss room without a gate: the portal opens where the boss fell")]
+    [Tooltip("Boss room without a gate: the portal opens on a safe cell")]
     [SerializeField] private string noGateMessage = "The stairs to Floor 4 are open.";
 
     [Header("Exits")]
-    [Tooltip("석문 계단의 포탈(위 Portal)은 4층으로 간다. 보스가 쓰러진 칸에는 이 마을 포탈을 따로 연다 (비우면 열지 않는다)")]
+    [Tooltip("석문 계단의 포탈(위 Portal)은 4층으로 간다. 마을 포탈을 따로 연다 (비우면 열지 않는다)")]
     [SerializeField] private ScenePortal townPortalPrefab;
     [SerializeField] private EntitySpawner entitySpawner;
     [SerializeField] private string townScene = "Town";
@@ -72,15 +71,26 @@ public class GolemGateSequence : MonoBehaviour
         if (played) return;
         played = true;
 
-        if (!TryFindGate(out Vector3Int gateBody) || dungeonBuilder == null)
+        if (dungeonBuilder == null || dungeonBuilder.Floor == null || entitySpawner == null)
         {
-            sign.Place(opened.transform, stairsSignText);
+            Debug.LogWarning("[Golem exits] Missing builder or spawner; retaining existing passage.", this);
+            sign?.Place(opened.transform, stairsSignText);
             Abyss.UI.AbyssHUD.Notify(noGateMessage);
             return;
         }
-        // 켜진 이 프레임에도 보스 칸에 빛이 그려지지 않게 그림부터 숨긴다
+
+        // Disable interaction immediately, before the first animation frame.
+        ScenePortal passage = opened.GetComponent<ScenePortal>();
+        if (passage != null) passage.enabled = false;
         SetPortalVisible(false);
-        StartCoroutine(Play(gateBody, opened.transform.position));
+
+        Vector3 bossPosition = opened.transform.position;
+        if (!TryFindGate(out Vector3Int gateBody))
+        {
+            StartCoroutine(OpenWithoutGate(bossPosition));
+            return;
+        }
+        StartCoroutine(Play(gateBody, bossPosition));
     }
 
     // 보스 방 안 Walls에서 닫힌 석문 몸체 가운데 칸을 찾는다 (보스가 죽은 순간 한 번)
@@ -145,12 +155,90 @@ public class GolemGateSequence : MonoBehaviour
         SetGate(gateBody, openGate);
 
         Vector3Int stairs = gateBody + Vector3Int.down;
+        Vector3Int deathCell = dungeonBuilder.Floor.WorldToCell(bossPosition);
+        ScenePortal passage = portal.GetComponent<ScenePortal>();
+        // Preserve the authored staircase unless it overlaps the boss death cell
+        // or uncollected loot. In that exceptional case place the passage on a
+        // safe reachable cell, so a full inventory cannot block progression.
+        while (portal != null)
+        {
+            PlayerController player = entitySpawner.CurrentPlayer;
+            if (player == null || ScenePortal.IsPlayerOnCell(player, stairs))
+            {
+                yield return null;
+                continue;
+            }
+
+            Vector3Int selected = stairs;
+            if (stairs == deathCell || HasGroundLoot(stairs))
+            {
+                // Prefer two independently reachable exits in the exceptional layout.
+                if (townPortalPrefab != null && BossExitCellSearch.TryFindPair(dungeonBuilder,
+                    player, passage, deathCell, out Vector3Int safeStairs, out Vector3Int safeTown))
+                {
+                    ActivateStairs(safeStairs);
+                    SpawnTown(safeTown, deathCell);
+                    Debug.Log($"[Golem exits] Staircase fallback: authored={stairs}, safe={safeStairs}", this);
+                    Abyss.UI.AbyssHUD.Notify(openedMessage);
+                    yield break;
+                }
+                if (!BossExitCellSearch.TryFindSingle(dungeonBuilder, player, passage, deathCell, out selected))
+                {
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    continue;
+                }
+                Debug.Log($"[Golem exits] Staircase fallback: authored={stairs}, safe={selected}", this);
+            }
+
+            ActivateStairs(selected);
+            StartCoroutine(OpenTownPortal(bossPosition));
+            Abyss.UI.AbyssHUD.Notify(openedMessage);
+            yield break;
+        }
+    }
+
+    private bool HasGroundLoot(Vector3Int cell)
+    {
+        foreach (GroundItemPickup item in FindObjectsByType<GroundItemPickup>(
+            FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        {
+            if (item.gameObject.scene == gameObject.scene &&
+                dungeonBuilder.Floor.WorldToCell(item.transform.position) == cell)
+                return true;
+        }
+        return false;
+    }
+
+    // Gate-less fallback must also avoid the death cell and the player.
+    private IEnumerator OpenWithoutGate(Vector3 bossPosition)
+    {
+        yield return null;
+        portal.gameObject.SetActive(false);
+        Vector3Int deathCell = dungeonBuilder.Floor.WorldToCell(bossPosition);
+        ScenePortal passage = portal.GetComponent<ScenePortal>();
+        while (portal != null)
+        {
+            PlayerController player = entitySpawner.CurrentPlayer;
+            if (player != null && BossExitCellSearch.TryFindSingle(dungeonBuilder,
+                player, passage, deathCell, out Vector3Int stairs))
+            {
+                ActivateStairs(stairs);
+                StartCoroutine(OpenTownPortal(bossPosition));
+                Abyss.UI.AbyssHUD.Notify(noGateMessage);
+                yield break;
+            }
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+    }
+
+    private void ActivateStairs(Vector3Int stairs)
+    {
         portal.transform.position = dungeonBuilder.Floor.GetCellCenterWorld(stairs);
         SetPortalVisible(true);
+        ScenePortal passage = portal.GetComponent<ScenePortal>();
+        if (passage != null) passage.enabled = true;
         portal.gameObject.SetActive(true);
-        sign.Place(portal.transform, stairsSignText);
-        OpenTownPortal(bossPosition);
-        Abyss.UI.AbyssHUD.Notify(openedMessage);
+        sign?.Place(portal.transform, stairsSignText);
     }
 
     private void SetPortalVisible(bool visible)
@@ -159,15 +247,44 @@ public class GolemGateSequence : MonoBehaviour
             renderer.enabled = visible;
     }
 
-    // 보스가 쓰러진 칸에 마을로 돌아가는 포탈을 연다 (석문 계단과 떨어져 있어 헷갈리지 않는다)
-    private void OpenTownPortal(Vector3 bossPosition)
+    // Use the existing safe cell search rather than spawning on the boss cell.
+    private IEnumerator OpenTownPortal(Vector3 bossPosition)
     {
-        if (townPortalPrefab == null) return;
-        Vector3 position = dungeonBuilder.Floor.GetCellCenterWorld(dungeonBuilder.Floor.WorldToCell(bossPosition));
+        if (townPortalPrefab == null)
+        {
+            Debug.LogError("[Golem exits] Town Portal Prefab is missing. Run Install Floor 3-4 Portal Fixes.", this);
+            yield break;
+        }
+        Vector3Int deathCell = dungeonBuilder.Floor.WorldToCell(bossPosition);
+        bool warned = false;
+        while (townPortalPrefab != null)
+        {
+            PlayerController player = entitySpawner.CurrentPlayer;
+            if (player != null && BossExitCellSearch.TryFindSingle(dungeonBuilder,
+                player, null, deathCell, out Vector3Int townCell))
+            {
+                SpawnTown(townCell, deathCell);
+                yield break;
+            }
+            if (!warned)
+            {
+                Debug.LogWarning("[Golem exits] No safe Town exit cell yet; retrying.", this);
+                warned = true;
+            }
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+    }
+
+    private void SpawnTown(Vector3Int townCell, Vector3Int deathCell)
+    {
+        Vector3 position = dungeonBuilder.Floor.GetCellCenterWorld(townCell);
         ScenePortal town = Instantiate(townPortalPrefab, position, Quaternion.identity);
         town.name = "Portal_ReturnToTown_AfterGolem";
         town.Configure(entitySpawner, townScene, townSpawnId);
-        sign.Place(town.transform, townSignText);
+        town.enabled = true;
+        town.gameObject.SetActive(true);
+        sign?.Place(town.transform, townSignText);
+        Debug.Log($"[Golem exits] death={deathCell}, town={townCell} -> {townScene}/{townSpawnId}", this);
     }
 
     private IEnumerator FlyCrystal(Vector3 from, Vector3 to)

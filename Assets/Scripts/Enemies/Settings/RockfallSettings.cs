@@ -44,6 +44,19 @@ public class RockfallSettings : MonoBehaviour
     [Tooltip("떨어질 때 칸마다 재생할 1회용 이펙트 (Skills/MeteorImpact). 비우면 재생하지 않는다")]
     [SerializeField] private GameObject impactEffect;
 
+    [Header("보스 연출 (Golem2만 켬, BossSkillMotion 필요)")]
+    [Tooltip("켜면 발구르기·공중 낙석·굵은 바위 연출을 하고, 모든 착지와 피해를 impactLead초 늦춘다. 끄면 지금 연출·시각 그대로")]
+    [SerializeField] private bool bossMotion = false;
+
+    [Tooltip("실행 시작부터 첫 착지(와 피해)까지 시간(초). 발구르기와 바위 낙하에 쓰는 선행 시간")]
+    [SerializeField, Min(0f)] private float impactLead = 0.4f;
+
+    [Tooltip("굵은 바위를 떨어뜨릴 예고 칸 수 (화면에 보이는 칸 중 고르게)")]
+    [SerializeField, Min(0)] private int chunkCount = 4;
+
+    public bool BossMotion => bossMotion;
+    public float ImpactLead => impactLead;
+    public int ChunkCount => chunkCount;
     public float Chance => chance;
     public int UseDistance => useDistance;
     public int Radius => radius;

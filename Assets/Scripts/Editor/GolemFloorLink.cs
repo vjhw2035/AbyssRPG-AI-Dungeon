@@ -5,7 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// 메뉴 AbyssRPG > Link Floors (2 → Golem 3 → Desert 4)   (_ai_work/design_floor_link.md 1-1·1-2, 팀 합의)
+// 메뉴 AbyssRPG > Link Floors (2 → Golem 3 → Desert 4)   (_ai_work/design_floor_link.md 1-1·1-2, 태훈 합의)
 //  - 2층(DungeonTest) 보스 출구 계단이 골렘 층으로 가게 DemoBossExits.nextFloorScene과 알림 문구 2개만 바꾼다.
 //  - Build Settings에 골렘 씬을 사막 씬 바로 앞에 넣는다 (이미 있으면 위치·enabled만 맞춘다).
 //  - 골렘 층 → 사막은 골렘 빌더(GolemFloorBuilder.WireGateSequence)가 맞춘다.

@@ -144,11 +144,11 @@ public class Golem2Tests
         return stats;
     }
 
-    // HP를 꽉 채운 뒤 ratio만 남긴다 (EnemyRuleTests.SetHealth와 같은 방법)
+    // HP를 꽉 채운 뒤 ratio 이하로 남긴다. 버림을 써서 최대 HP가 홀수여도(Golem2 195) 50%가 분노 기준을 넘지 않게 한다
     private static void SetHealth(UnitStats stats, float ratio)
     {
         Awake(stats);
-        int damage = stats.MaxHealth - Mathf.RoundToInt(stats.MaxHealth * ratio);
+        int damage = stats.MaxHealth - Mathf.FloorToInt(stats.MaxHealth * ratio);
         if (damage > 0) stats.ApplyCalculatedDamage(damage);
     }
 
@@ -166,6 +166,10 @@ public class Golem2Tests
     {
         EnemyController golem = CreateFromPrefab(PrefabDir + "Golem1.prefab", Center, Center + new Vector3Int(3, 0, 0));
         Set(golem.GetComponent<EnemyFireballSettings>(), "chance", 1f);
+        // 기존 방식(플레이어보다 한 칸 앞 가운데) 검사. Golem1 프리팹은 이제 플레이어 칸 가운데(Golem14FxTests)
+        SerializedObject fireball = new SerializedObject(golem.GetComponent<EnemyFireballSettings>());
+        fireball.FindProperty("centerOnPlayer").boolValue = false;
+        fireball.ApplyModifiedPropertiesWithoutUndo();
         FireballRule rule = new FireballRule();
 
         foreach ((int distance, int expected) in new[] { (1, 0), (2, 1), (3, 1), (5, 1), (6, 0) })
@@ -460,8 +464,9 @@ public class Golem2Tests
         GameObject golem1 = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "Golem1.prefab");
         GameObject golem4 = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "Golem4.prefab");
         GameObject golem2 = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "Golem2.prefab");
-        AssertGolem(golem1, 1, 34, 13, 4, 225, 1.390625f, sounds, EnemyRuleId.Fireball);
-        AssertGolem(golem4, 4, 34, 15, 4, 240, 1.296875f, sounds, EnemyRuleId.GroundRift);
+        // 능력치: Core cs:377 재조정 (전 Golem1 34/13/4, Golem4 34/15/4)
+        AssertGolem(golem1, 1, 48, 14, 4, 225, 1.390625f, sounds, EnemyRuleId.Fireball);
+        AssertGolem(golem4, 4, 52, 16, 5, 240, 1.296875f, sounds, EnemyRuleId.GroundRift);
 
         EnemyFireballSettings rock = golem1.GetComponent<EnemyFireballSettings>();
         Assert.AreEqual(EnemyFireballSettings.AreaShape.SquareAhead, rock.Area);
@@ -503,7 +508,7 @@ public class Golem2Tests
 
         EnemyFireballSettings gob5 = AssetDatabase.LoadAssetAtPath<GameObject>(Gob5Path).GetComponent<EnemyFireballSettings>();
         Assert.AreEqual(EnemyFireballSettings.AreaShape.Cross, gob5.Area, "Gob5 fireball keeps the cross");
-        Assert.AreEqual(0.3f, gob5.Chance, 0.0001f);
+        Assert.AreEqual(0.35f, gob5.Chance, 0.0001f);   // Core cs:377 (전 0.3)
         Assert.AreEqual(2, gob5.MinRange);
         Assert.AreEqual(5, gob5.MaxRange);
         Assert.AreEqual(1.3f, gob5.DamageScale, 0.0001f);

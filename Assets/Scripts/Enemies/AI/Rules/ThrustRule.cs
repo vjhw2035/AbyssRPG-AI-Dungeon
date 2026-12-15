@@ -23,7 +23,7 @@ public class ThrustRule : ICombatOption
         if (memory.PendingWindUp == EnemyWindUp.Thrust)
         {
             if (EnemyTelegraph.Contains(memory, context.PlayerCell))
-                candidates.AddSpecial(this, EnemyAction.MeleeAttack(1, settings.DamageScale), 1f, "Thrust");
+                candidates.AddSpecial(this, EnemyAction.MeleeAttack(1, settings.DamageScale, specialMelee: true), 1f, "Thrust");
             else
                 candidates.AddSpecial(this, EnemyAction.Wait(), 1f, "Whiff");
             return;

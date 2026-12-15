@@ -317,12 +317,12 @@ public class GolemFloorTests
             var golem1 = AssetDatabase.LoadAssetAtPath<GameObject>(GolemFloorBuilder.GolemFolder + "/Golem1.prefab");
             var golem4 = AssetDatabase.LoadAssetAtPath<GameObject>(GolemFloorBuilder.GolemFolder + "/Golem4.prefab");
 
-            // 골렘 2차 4절: Golem3 : Golem1 : Golem4 : Golem5 = 2 : 1 : 1 : 1
+            // Core cs:377 재조정: Golem1 : Golem3 : Golem4 : Golem5 = 2 : 3 : 2 : 3 (전 골렘 2차 4절 3·1·4·5 = 2:1:1:1)
             var spawner = new SerializedObject(Find<EntitySpawner>());
             SerializedProperty dragons = spawner.FindProperty("dragonPrefabs");
             var dragonList = Enumerable.Range(0, dragons.arraySize)
                 .Select(i => (dragons.GetArrayElementAtIndex(i).objectReferenceValue as Component)?.gameObject).ToArray();
-            CollectionAssert.AreEqual(new[] { golem3, golem3, golem1, golem4, golem5 }, dragonList);
+            CollectionAssert.AreEqual(new[] { golem1, golem1, golem3, golem3, golem3, golem4, golem4, golem5, golem5, golem5 }, dragonList);
             Assert.AreEqual(golem2, (spawner.FindProperty("dragonBossPrefab").objectReferenceValue as Component)?.gameObject);
             Assert.AreEqual(0, spawner.FindProperty("lizardPrefabs").arraySize);
 
@@ -456,7 +456,7 @@ public class GolemFloorTests
         StringAssert.DoesNotContain("DungeonFloor04_Desert", floor2);
     }
 
-    // 층 연결 1-5: 맵 목록에 골렘 층(이름 = 씬 MapNameDisplay, 얼음 발소리, 음악 없음), 번역표(ko·ru)에 연결·골렘 문장
+    // 층 연결 1-5: 맵 목록에 골렘 층(이름 = 씬 MapNameDisplay, 얼음 발소리, 배경음악 있음), 번역표(ko·ru)에 연결·골렘 문장
     [Test]
     public void FloorLink_MapCatalogAndTranslations()
     {
@@ -467,7 +467,7 @@ public class GolemFloorTests
         Assert.IsNotNull(entry, "MapCatalog entry for the golem floor");
         Assert.AreEqual(GolemFloorBuilder.DisplayName, entry.FindPropertyRelative("displayName").stringValue);
         Assert.AreEqual((int)MapCatalog.Ground.Ice, entry.FindPropertyRelative("ground").enumValueIndex);
-        Assert.IsNull(entry.FindPropertyRelative("music").objectReferenceValue, "no music for now (user 2026-11-25)");
+        Assert.IsNotNull(entry.FindPropertyRelative("music").objectReferenceValue, "golem floor BGM (태훈 cs:340)");
         Assert.IsNotNull(entry.FindPropertyRelative("icon").objectReferenceValue);
 
         string[] sentences =
@@ -482,18 +482,19 @@ public class GolemFloorTests
         }
     }
 
-    // 설계 8-3·8-6·8-7: 1~3층 보스 처치 뒤에는 다음 층 계단만 열린다. 마을은 4층 사막 포탈로만 돌아간다.
-    //  - 1·2층 DemoBossExits, 3층 GolemGateSequence의 townPortalPrefab이 비어 있다 ("To Town" 표지판도 포탈과 함께 안 나온다).
-    //    1층 DemoDungeonFlowInstaller 메뉴나 DesertFloorBuilder.AddFloor2Stairs를 다시 돌리면 다시 연결되므로 이 테스트가 잡는다.
+    // 1~3층 보스 처치 뒤에는 다음 층 계단과 마을 포탈이 함께 열린다 (보스 퀘스트를 깨고 마을로 돌아가 보고할 수 있어야 한다).
+    //  - 1·2층 DemoBossExits, 3층 GolemGateSequence의 townPortalPrefab이 Prefabs/World/Portal.prefab에 연결되어 있다.
+    //    (cs:344의 "4층에서만 마을로" 결정은 되돌림. Core의 ABYSS_BossExitInstaller가 이 칸을 채운다.)
     //  - 보스 처치 알림은 "The stairs to Floor N are open." 한 모양이고, 번역표의 숫자 틀 한 줄로 번역된다.
     [Test]
-    public void FloorLink_OnlyFloor4ReturnsToTown()
+    public void FloorLink_BossFloorsReturnToTown()
     {
+        const string portalPrefabGuid = "407c703bd34b1bb4085f2c38cb822c3a";   // Assets/Prefabs/World/Portal.prefab
         foreach (string scene in new[] { Floor1ScenePath, GolemFloorLink.Floor2ScenePath, GolemFloorBuilder.ScenePath })
         {
             string[] lines = System.IO.File.ReadAllLines(scene).Where(line => line.Contains("townPortalPrefab:")).ToArray();
             Assert.AreEqual(1, lines.Length, scene + ": one boss exit with a town portal slot");
-            Assert.AreEqual("  townPortalPrefab: {fileID: 0}", lines[0], scene);
+            StringAssert.Contains("guid: " + portalPrefabGuid, lines[0], scene + ": town portal must be linked");
         }
 
         StringAssert.Contains("  portalOpenedMessage: The stairs to Floor 2 are open.\n", System.IO.File.ReadAllText(Floor1ScenePath));

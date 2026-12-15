@@ -38,6 +38,7 @@ public class CombatChoiceRule : IEnemyRule
             return false;
 
         Shared.Clear();
+        PresentationCombatSettings.AddShot(context, Shared);
         for (int i = 0; i < options.Length; i++)
             options[i].AddCandidates(context, Shared);
 

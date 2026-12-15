@@ -24,7 +24,7 @@ public class KeepDistanceRule : ICombatOption
 
         int distance = context.DistanceToPlayer;
 
-        if (distance <= settings.RetreatWithin)
+        if (distance <= settings.RetreatWithin && PresentationCombatSettings.CanRetreat(context.Enemy))
         {
             CollectStepBackCells(context.Enemy, context.PlayerCell, distance);
 
@@ -42,6 +42,7 @@ public class KeepDistanceRule : ICombatOption
 
     public void OnChosen(in EnemyContext context, in CombatCandidate chosen)
     {
+        if (chosen.Action.Type == EnemyActionType.Move) PresentationCombatSettings.MarkRetreat(context.Enemy);
     }
 
     // 상하좌우 중 갈 수 있고 지금보다 멀어지는 칸 중에서, 가장 멀어지는 칸들(동점 전부)

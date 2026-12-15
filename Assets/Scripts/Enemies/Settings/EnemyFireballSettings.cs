@@ -35,7 +35,11 @@ public class EnemyFireballSettings : MonoBehaviour
     [Tooltip("착지 때 예고 중심 칸에 재생 (Skills/ArcaneImpact). 비우면 재생하지 않는다")]
     [SerializeField] private GameObject impactEffect;
 
+    [Tooltip("SquareAhead에서 켜면 3×3 가운데가 '예고할 때의 플레이어 칸'이 된다 (Golem1). 끄면 지금처럼 플레이어보다 시전자 쪽 한 칸 앞")]
+    [SerializeField] private bool centerOnPlayer = false;
+
     public AreaShape Area => area;
+    public bool CenterOnPlayer => centerOnPlayer;
     public float Chance => chance;
     public int MinRange => minRange;
     public int MaxRange => maxRange;

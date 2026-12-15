@@ -36,7 +36,8 @@ public enum EnemyRuleId
     Inferno,         // 가까우면 넓은 사각형을 예고하고, 보스 칸부터 한 턴에 한 겹씩 불길이 번진다 (InfernoSettings 필요, 3층 드래곤 보스)
     GolemLaser,      // 보이면 플레이어 쪽 곧은 선(비스듬해도 됨)을 벽 앞까지 예고하고, 다음 턴에 쏜다 (GolemLaserSettings 필요, Golem5)
     Rockfall,        // 가까우면 주변 바닥 대부분에 낙석을 예고하고(안전 칸 1곳 보장), 다음 턴에 떨어뜨린다 (RockfallSettings 필요, Golem2 보스)
-    GroundRift       // 일직선(대각 포함)이면 플레이어 쪽 바닥을 예고하고, 다음 턴부터 가까운 칸부터 몇 칸씩 갈라진다 (GroundRiftSettings 필요, Golem4)
+    GroundRift,      // 일직선(대각 포함)이면 플레이어 쪽 바닥을 예고하고, 다음 턴부터 가까운 칸부터 몇 칸씩 갈라진다 (GroundRiftSettings 필요, Golem4)
+    HeavyPunch       // 착탄점을 예고하고 한 턴 기를 모은 뒤 20칸을 강타한다 (HeavyPunchSettings 필요, Golem2 보스)
 }
 
 // 적 종류별 규칙 순서. 위에 있을수록 우선한다. 인스펙터에서 순서를 바꾸거나 규칙을 빼고 더할 수 있다.
@@ -108,7 +109,8 @@ public static class EnemyRules
         { EnemyRuleId.Inferno, new InfernoRule() },
         { EnemyRuleId.GolemLaser, new GolemLaserRule() },
         { EnemyRuleId.Rockfall, new RockfallRule() },
-        { EnemyRuleId.GroundRift, new GroundRiftRule() }
+        { EnemyRuleId.GroundRift, new GroundRiftRule() },
+        { EnemyRuleId.HeavyPunch, new HeavyPunchRule() }
     };
 
     // 전투 후보 규칙(ICombatOption)은 한 묶음으로 점수 비교된다.

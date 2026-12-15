@@ -18,7 +18,7 @@ using Random = UnityEngine.Random;
 public class GolemTests
 {
     public const string Golem2Path = "Assets/Prefabs/Enemies/Golems/Golem2.prefab";
-    private const string Golem3Path = "Assets/Prefabs/Enemies/Golems/Golem3.prefab";
+    public const string Golem3Path = "Assets/Prefabs/Enemies/Golems/Golem3.prefab";
     private const string Golem5Path = "Assets/Prefabs/Enemies/Golems/Golem5.prefab";
     private const string Gob4Path = "Assets/Prefabs/Enemies/Goblins/Gob4.prefab";
     private const string SoundPath = "Assets/GameData/Sounds/Golem.asset";
@@ -163,7 +163,8 @@ public class GolemTests
         Assert.AreEqual(29, (int)EnemyRuleId.GolemLaser);
         Assert.AreEqual(30, (int)EnemyRuleId.Rockfall);
         Assert.AreEqual(31, (int)EnemyRuleId.GroundRift, "golem 2nd: GroundRift = 31");
-        Assert.AreEqual(31, Enum.GetValues(typeof(EnemyRuleId)).Cast<int>().Max(), "new ids are last");
+        Assert.AreEqual(32, (int)EnemyRuleId.HeavyPunch, "golem boss: HeavyPunch = 32");
+        Assert.AreEqual(32, Enum.GetValues(typeof(EnemyRuleId)).Cast<int>().Max(), "new ids are last");
 
         Assert.AreEqual((int)EnemyWindUp.Inferno + 1, (int)EnemyWindUp.GolemLaser);
         Assert.AreEqual((int)EnemyWindUp.Inferno + 2, (int)EnemyWindUp.Rockfall);
@@ -576,18 +577,24 @@ public class GolemTests
         GameObject golem5 = AssetDatabase.LoadAssetAtPath<GameObject>(Golem5Path);
         CreatureSounds sounds = AssetDatabase.LoadAssetAtPath<CreatureSounds>(SoundPath);
 
-        AssertCommon(golem2, 2, 160, 17, 7, 750, 1.3f, 1.80625f, sounds);
-        AssertCommon(golem3, 3, 40, 14, 5, 230, 1f, 1.234375f, sounds);
-        AssertCommon(golem5, 5, 26, 13, 3, 220, 1f, 1.296875f, sounds);
+        AssertCommon(golem2, 2, 195, 19, 6, 1000, 1.25f, 2.6f, sounds);   // 능력치·경험치: Core cs:377 재조정
+        // 보스 그림은 약 2.5칸 (48px / PPU 24 × 1.25, 사용자 결정으로 3칸에서 줄임)
+        Transform bossVisual = golem2.transform.Find("Visual");
+        Assert.AreEqual(2.5f, bossVisual.GetComponent<SpriteRenderer>().sprite.bounds.size.y * bossVisual.localScale.y, 0.0001f);
+        // 능력치: Core cs:377 재조정 (전 Golem3 40/14/5, Golem5 26/13/3)
+        AssertCommon(golem3, 3, 60, 15, 6, 230, 1f, 1.234375f, sounds);
+        AssertCommon(golem5, 5, 40, 14, 3, 220, 1f, 1.296875f, sounds);
 
-        Assert.AreEqual(SfxId.SwingHeavy, sounds.meleeAttack);
+        Assert.AreEqual(SfxId.GolemAttack, sounds.meleeAttack);
         Assert.AreEqual(SfxId.StaffCast, sounds.rangedAttack);
-        Assert.AreEqual(SfxId.HitBone, sounds.hit);
-        Assert.AreEqual(SfxId.CreatureAlert, sounds.alert);
-        Assert.AreEqual(SfxId.BodyFall, sounds.death);
+        Assert.AreEqual(SfxId.HitStone, sounds.hit);
+        Assert.AreEqual(SfxId.GolemAlert, sounds.alert);
+        Assert.AreEqual(SfxId.GolemDeath, sounds.death);
 
-        Assert.IsNull(RuleSetOf(golem3), "Golem3 uses the default melee order like SkeletonSword");
-        Assert.IsNull(golem3.GetComponent<EnemyTelegraphView>());
+        // Core cs:377: Golem3에 돌진(기절 1턴)과 SkeletonSwordChargeRuleSet이 생겼다
+        Assert.AreEqual("SkeletonSwordChargeRuleSet", RuleSetOf(golem3).name);
+        Assert.IsNotNull(golem3.GetComponent<EnemyTelegraphView>());
+        Assert.AreEqual(1, golem3.GetComponent<ChargeSettings>().StunTurns);
         CollectionAssert.AreEqual(new[]
         {
             EnemyRuleId.Search, EnemyRuleId.Investigate, EnemyRuleId.Patrol, EnemyRuleId.HoldWhenHidden,
@@ -596,12 +603,12 @@ public class GolemTests
         CollectionAssert.AreEqual(new[]
         {
             EnemyRuleId.Search, EnemyRuleId.Investigate, EnemyRuleId.Patrol, EnemyRuleId.HoldWhenHidden,
-            EnemyRuleId.Charge, EnemyRuleId.Rockfall, EnemyRuleId.MeleeAttack, EnemyRuleId.Chase
+            EnemyRuleId.Charge, EnemyRuleId.Rockfall, EnemyRuleId.HeavyPunch, EnemyRuleId.MeleeAttack, EnemyRuleId.Chase
         }, RuleSetOf(golem2).Rules);
 
         GolemLaserSettings laser = golem5.GetComponent<GolemLaserSettings>();
         Assert.AreEqual(0.5f, laser.Chance, 0.0001f);
-        Assert.AreEqual(2f, laser.DamageScale, 0.0001f);
+        Assert.AreEqual(1.5f, laser.DamageScale, 0.0001f);   // Core cs:377 (전 2)
         Assert.AreEqual(3, laser.CooldownTurns);
         Assert.AreEqual(20, laser.MaxLineCells);
         Assert.IsNotNull(laser.CastEffect);
@@ -614,7 +621,7 @@ public class GolemTests
         ChargeSettings charge = golem2.GetComponent<ChargeSettings>();
         ChargeSettings gob4 = AssetDatabase.LoadAssetAtPath<GameObject>(Gob4Path).GetComponent<ChargeSettings>();
         Assert.AreEqual(0.5f, charge.WindUpChance, 0.0001f);
-        Assert.AreEqual(4, charge.MinTriggerDistance);
+        Assert.AreEqual(2, charge.MinTriggerDistance);
         Assert.AreEqual(7, charge.MaxTriggerDistance);
         Assert.AreEqual(8, charge.MaxChargeCells);
         Assert.AreEqual(1.3f, charge.DamageScale, 0.0001f);
@@ -622,16 +629,17 @@ public class GolemTests
         Assert.AreEqual(1, charge.StunTurns);
         Assert.AreEqual(gob4.StunIcon, charge.StunIcon);
         Assert.AreEqual(gob4.HitEffect, charge.HitEffect);
-        Assert.AreEqual(gob4.StaggerEffect, charge.StaggerEffect);
+        Assert.AreEqual(0, charge.StaggerTurns);   // Core cs:377: 보스 돌진의 경직을 없앴다 (전 1, Gob4 경직 효과)
+        Assert.IsNull(charge.StaggerEffect);
 
         RockfallSettings rockfall = golem2.GetComponent<RockfallSettings>();
         Assert.AreEqual(3, rockfall.UseDistance);
         Assert.AreEqual(10, rockfall.Radius);
-        Assert.AreEqual(0.7f, rockfall.Coverage, 0.0001f);
+        Assert.AreEqual(0.5f, rockfall.Coverage, 0.0001f);   // Core cs:377 (전 0.7)
         Assert.AreEqual(0.5f, rockfall.Chance, 0.0001f);
-        Assert.AreEqual(1.6f, rockfall.DamageScale, 0.0001f);
+        Assert.AreEqual(1.3f, rockfall.DamageScale, 0.0001f);   // Core cs:377 (전 1.6)
         Assert.AreEqual(5, rockfall.CooldownTurns);
-        Assert.AreEqual(3, rockfall.LockAfterChargeTurns);
+        Assert.AreEqual(2, rockfall.LockAfterChargeTurns);   // Core cs:377 (전 3)
         // 설계 7-3·7-4: 화면 안 예고 칸 전부(상한 60), 칸마다 0~0.4초 늦춤, 첫 돌에 흔들기 0.12·0.3초
         Assert.AreEqual(60, rockfall.MaxImpactEffects);
         Assert.AreEqual(0.4f, rockfall.MaxImpactDelay, 0.0001f);
@@ -652,7 +660,7 @@ public class GolemTests
     }
 
     // 13-2. 프리팹 세 개의 Animator: 컨트롤러 경로, Idle 클립(10fps, 반복, 8칸)
-    // Golem2는 컨트롤러가 끊겨 있어(Core cs:345) 맨 뒤에 둔다. 앞의 둘은 그래도 검사된다
+    // Golem2(보스)는 GolemBoss2 그림과 Golem2Boss 컨트롤러를 쓴다 (_ai_work/design_golem_boss_art.md)
     [Test]
     public void Prefabs_Animation()
     {
@@ -675,7 +683,7 @@ public class GolemTests
 
         Transform visual = prefab.transform.Find("Visual");
         Assert.AreEqual(Vector3.one * scale, visual.localScale);
-        Assert.AreEqual($"{name}_0", visual.GetComponent<SpriteRenderer>().sprite.name);
+        Assert.AreEqual($"{SheetName(n)}_0", visual.GetComponent<SpriteRenderer>().sprite.name);
 
         SerializedObject stats = new SerializedObject(prefab.GetComponent<UnitStats>());
         Assert.AreEqual(hp, stats.FindProperty("maxHealth").intValue, name);
@@ -695,9 +703,10 @@ public class GolemTests
         Assert.IsNotNull(prefab, name);
         Transform visual = prefab.transform.Find("Visual");
         AnimatorController controller = visual.GetComponent<Animator>().runtimeAnimatorController as AnimatorController;
-        Assert.AreEqual($"Assets/Animations/Enemies/Golems/{name}/{name}_0.controller", AssetDatabase.GetAssetPath(controller));
+        string controllerName = n == 2 ? "Golem2Boss" : $"{name}_0";
+        Assert.AreEqual($"Assets/Animations/Enemies/Golems/{name}/{controllerName}.controller", AssetDatabase.GetAssetPath(controller));
         AnimationClip clip = (AnimationClip)controller.layers[0].stateMachine.defaultState.motion;
-        Assert.AreEqual($"{name}Idle", clip.name);
+        Assert.AreEqual(n == 2 ? "Golem2BossIdle" : $"{name}Idle", clip.name);
         Assert.AreEqual(10f, clip.frameRate);
         Assert.IsTrue(AnimationUtility.GetAnimationClipSettings(clip).loopTime);
         ObjectReferenceKeyframe[] keys = AnimationUtility.GetObjectReferenceCurve(clip,
@@ -706,11 +715,14 @@ public class GolemTests
         for (int i = 0; i < 8; i++)
         {
             Assert.AreEqual(i * 0.1f, keys[i].time, 0.0001f);
-            Assert.AreEqual($"{name}_{i}", keys[i].value.name);
+            Assert.AreEqual($"{SheetName(n)}_{i}", keys[i].value.name);
         }
     }
 
-    // 14. 보스 돌진 기절: 보스 프리팹의 돌진 설정으로 맞으면 1턴 기절하고, 그 뒤 3턴은 낙석을 쓰지 않는다
+    // 보스 Golem2만 GolemBoss2 시트(PPU 24, 약 2.5칸)를 쓴다
+    private static string SheetName(int n) => n == 2 ? "GolemBoss2" : $"Golem{n}";
+
+    // 14. 보스 돌진 기절: 보스 프리팹의 돌진 설정으로 맞으면 1턴 기절하고, 그 뒤 2턴은 낙석을 쓰지 않는다 (Core cs:377: 전 3턴)
     [Test]
     public void Golem2_ChargeStunsThenLocksRockfall()
     {
@@ -742,7 +754,7 @@ public class GolemTests
         {
             enemy.Memory.ChargeCooldownRemaining--;   // BeginTurn과 같게
             int count = Collect(rockfall, enemy).Count;
-            Assert.AreEqual(turn <= 3 ? 0 : 1, count, $"T+{turn}");
+            Assert.AreEqual(turn <= 2 ? 0 : 1, count, $"T+{turn}");
         }
     }
 

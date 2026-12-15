@@ -352,7 +352,8 @@ public class PlayerStunTests
             string path = AssetDatabase.GUIDToAssetPath(guid);
             foreach (ChargeSettings settings in AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<ChargeSettings>(true))
             {
-                if (path == Gob4Path || path == GolemTests.Golem2Path) continue;   // Golem2 보스 기절은 GolemTests에서 본다
+                // Golem2 보스와 Golem3(Core cs:377에서 돌진 기절 추가) 기절은 GolemTests에서 본다
+                if (path == Gob4Path || path == GolemTests.Golem2Path || path == GolemTests.Golem3Path) continue;
                 others++;
                 Assert.AreEqual(0, settings.StunTurns, path);
             }

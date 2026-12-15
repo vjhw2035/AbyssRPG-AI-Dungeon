@@ -1579,7 +1579,7 @@ public class EnemyRuleTests
         Assert.AreEqual(2, charge.MinTriggerDistance);
         Assert.AreEqual(4, charge.MaxTriggerDistance);
         Assert.AreEqual(6, charge.MaxChargeCells);
-        Assert.AreEqual(1f, charge.DamageScale, 0.0001f);
+        Assert.AreEqual(1.3f, charge.DamageScale, 0.0001f);   // Core cs:377 (전 1)
         Assert.AreEqual(4, charge.CooldownTurns);
         Assert.AreEqual(1, charge.StaggerTurns);
 
@@ -1588,13 +1588,13 @@ public class EnemyRuleTests
         CrushingBlowSettings blow = general.GetComponent<CrushingBlowSettings>();
         Assert.IsNotNull(blow);
         Assert.AreEqual(0.3f, blow.WindUpChance, 0.0001f);
-        Assert.AreEqual(2f, blow.DamageScale, 0.0001f);
+        Assert.AreEqual(1.65f, blow.DamageScale, 0.0001f);   // Core cs:377 (전 2)
         Assert.AreEqual(4, blow.CooldownTurns);
         ThrustSettings thrust = general.GetComponent<ThrustSettings>();
         Assert.IsNotNull(thrust);
         Assert.AreEqual(0.5f, thrust.Chance, 0.0001f);
         Assert.AreEqual(2, thrust.Distance);
-        Assert.AreEqual(1.4f, thrust.DamageScale, 0.0001f);
+        Assert.AreEqual(1.25f, thrust.DamageScale, 0.0001f);   // Core cs:377 (전 1.4)
         Assert.AreEqual(2, thrust.CooldownTurns);
     }
 
@@ -2313,15 +2313,15 @@ public class EnemyRuleTests
             Assert.AreEqual(weights[i], summon.Entries[i].weight);
         }
         Assert.AreEqual(2, summon.SummonCount);
-        Assert.AreEqual(4, summon.MaxAliveSummons);
+        Assert.AreEqual(2, summon.MaxAliveSummons);   // Core cs:377 (전 4)
         Assert.AreEqual(0.35f, summon.Chance, 0.0001f);
-        Assert.AreEqual(6, summon.CooldownTurns);
+        Assert.AreEqual(5, summon.CooldownTurns);   // Core cs:377 (전 6)
 
         PoisonCloudSettings poison = necro.GetComponent<PoisonCloudSettings>();
         Assert.AreEqual(0.3f, poison.Chance, 0.0001f);
         Assert.AreEqual(5, poison.Range);
         Assert.AreEqual(3, poison.DamagePerTurn);
-        Assert.AreEqual(4, poison.Turns);
+        Assert.AreEqual(3, poison.Turns);   // Core cs:377 (전 4)
         Assert.AreEqual(4, poison.CooldownTurns);
         Assert.AreEqual("PoisonGasCloud_32px", poison.GasSprite.name);
         Assert.AreEqual(0.72f, poison.GasOpacity, 0.0001f);
@@ -2332,7 +2332,7 @@ public class EnemyRuleTests
         Assert.AreEqual(0.25f, drain.Chance, 0.0001f);
         Assert.AreEqual(4, drain.Range);
         Assert.AreEqual(1.2f, drain.DamageScale, 0.0001f);
-        Assert.AreEqual(3, drain.CooldownTurns);
+        Assert.AreEqual(4, drain.CooldownTurns);   // Core cs:377 (전 3)
 
         KeepDistanceSettings keep = necro.GetComponent<KeepDistanceSettings>();
         Assert.AreEqual(2, keep.RetreatWithin);
@@ -2342,8 +2342,8 @@ public class EnemyRuleTests
 
         UnitStats stats = necro.GetComponent<UnitStats>();
         SerializedObject statsSo = new SerializedObject(stats);
-        Assert.AreEqual(150, statsSo.FindProperty("maxHealth").intValue);
-        Assert.AreEqual(14, statsSo.FindProperty("attack").intValue);
+        Assert.AreEqual(170, statsSo.FindProperty("maxHealth").intValue);   // Core cs:377 (전 150)
+        Assert.AreEqual(17, statsSo.FindProperty("attack").intValue);   // Core cs:377 (전 14)
     }
 
     // 독 구름 연출: 실행 턴(맞든 빗나가든)에 예고 칸마다 독가스(불투명도 0.72)를 깔고, gasRounds 라운드 뒤 지운다
@@ -3018,7 +3018,7 @@ public class EnemyRuleTests
         Assert.AreEqual(rules, RuleSetOf(gob5));
 
         EnemyFireballSettings fireball = gob5.GetComponent<EnemyFireballSettings>();
-        Assert.AreEqual(0.3f, fireball.Chance, 0.0001f);
+        Assert.AreEqual(0.35f, fireball.Chance, 0.0001f);   // Core cs:377 (전 0.3)
         Assert.AreEqual(2, fireball.MinRange);
         Assert.AreEqual(5, fireball.MaxRange);
         Assert.AreEqual(1.3f, fireball.DamageScale, 0.0001f);
@@ -3028,7 +3028,7 @@ public class EnemyRuleTests
         Assert.AreEqual("FireballMissile", fireball.MissileEffect.name);
 
         LightningSettings lightning = gob5.GetComponent<LightningSettings>();
-        Assert.AreEqual(0.25f, lightning.Chance, 0.0001f);
+        Assert.AreEqual(0.35f, lightning.Chance, 0.0001f);   // Core cs:377 (전 0.25)
         Assert.AreEqual(6, lightning.MaxTriggerDistance);
         Assert.AreEqual(8, lightning.MaxLineCells);
         Assert.AreEqual(1.5f, lightning.DamageScale, 0.0001f);
@@ -3039,9 +3039,10 @@ public class EnemyRuleTests
         PackHealSettings heal = gob5.GetComponent<PackHealSettings>();
         Assert.AreEqual(0.2f, heal.Chance, 0.0001f);
         Assert.AreEqual(3, heal.Radius);
-        Assert.AreEqual(0.7f, heal.TriggerHealthRatio, 0.0001f);
-        Assert.AreEqual(0.3f, heal.HealRatio, 0.0001f);
-        Assert.AreEqual(5, heal.CooldownTurns);
+        // Core cs:377 재조정 (전 0.7 / 0.3 / 5)
+        Assert.AreEqual(0.5f, heal.TriggerHealthRatio, 0.0001f);
+        Assert.AreEqual(0.2f, heal.HealRatio, 0.0001f);
+        Assert.AreEqual(6, heal.CooldownTurns);
         Assert.AreEqual("Buff_AnimEffect", heal.CastEffect.name);
         Assert.AreEqual("HealEffect", heal.HealEffect.name);
 
@@ -3062,9 +3063,10 @@ public class EnemyRuleTests
         Assert.AreEqual(gob5.GetComponent<EnemyController>(), viewSo.FindProperty("enemy").objectReferenceValue);
 
         SerializedObject statsSo = new SerializedObject(gob5.GetComponent<UnitStats>());
-        Assert.AreEqual(20, statsSo.FindProperty("maxHealth").intValue);
-        Assert.AreEqual(10, statsSo.FindProperty("attack").intValue);
-        Assert.AreEqual(2, statsSo.FindProperty("defense").intValue);
+        // Core cs:377 재조정 (전 20 / 10 / 2)
+        Assert.AreEqual(140, statsSo.FindProperty("maxHealth").intValue);
+        Assert.AreEqual(15, statsSo.FindProperty("attack").intValue);
+        Assert.AreEqual(4, statsSo.FindProperty("defense").intValue);
         Assert.IsFalse(new SerializedObject(gob5.GetComponent<EnemyController>()).FindProperty("logCombatScores").boolValue);
     }
 
@@ -3463,12 +3465,12 @@ public class EnemyRuleTests
         SummonSettings summon = necro.GetComponent<SummonSettings>();
         Assert.AreEqual(6, summon.Range);
         Assert.AreEqual(0.35f, summon.Chance, 0.0001f);
-        Assert.AreEqual(6, summon.CooldownTurns);
-        Assert.AreEqual(4, summon.MaxAliveSummons);
+        Assert.AreEqual(5, summon.CooldownTurns);   // Core cs:377 재조정 (전 6)
+        Assert.AreEqual(2, summon.MaxAliveSummons);   // Core cs:377 (전 4)
         Assert.AreEqual(2, summon.SummonCount);
 
         PoisonCloudSettings poison = necro.GetComponent<PoisonCloudSettings>();
-        Assert.AreEqual(1, poison.CenterOffset);
+        Assert.AreEqual(0, poison.CenterOffset);   // Core cs:377: 플레이어 중심 (전 1)
         Assert.AreEqual(0.3f, poison.Chance, 0.0001f);
         Assert.AreEqual(5, poison.Range);
         Assert.AreEqual(4, poison.CooldownTurns);
@@ -3477,7 +3479,7 @@ public class EnemyRuleTests
         LifeDrainSettings drain = necro.GetComponent<LifeDrainSettings>();
         Assert.AreEqual(0.25f, drain.Chance, 0.0001f);
         Assert.AreEqual(4, drain.Range);
-        Assert.AreEqual(3, drain.CooldownTurns);
+        Assert.AreEqual(4, drain.CooldownTurns);   // Core cs:377 (전 3)
         Assert.AreEqual(0.6f, necro.GetComponent<KeepDistanceSettings>().RetreatChance, 0.0001f);
 
         foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs/Enemies" }))
@@ -3754,7 +3756,7 @@ public class EnemyRuleTests
         PoisonCloudSettings poison = necro.GetComponent<PoisonCloudSettings>();
         Assert.AreEqual("3e91e703dedc8f94591dc920e705dc5c", GuidOf(poison.TickEffect));
         Assert.IsNull(poison.CastEffect, "cast effect stays empty");
-        Assert.AreEqual(1, poison.CenterOffset, "necro balance value kept");
+        Assert.AreEqual(0, poison.CenterOffset, "necro balance value kept (Core cs:377: 0)");
         LifeDrainSettings drain = necro.GetComponent<LifeDrainSettings>();
         Assert.AreEqual("a5d46cdacdea74440a13072daf8e2d56", GuidOf(drain.HitEffect));
         Assert.AreEqual("HealEffect", drain.HealEffect.name);

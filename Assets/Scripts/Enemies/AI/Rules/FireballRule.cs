@@ -23,7 +23,7 @@ public class FireballRule : ICombatOption
         if (memory.PendingWindUp == EnemyWindUp.Fireball)
         {
             if (EnemyTelegraph.Contains(memory, context.PlayerCell))
-                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale), 1f, "Fireball");
+                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale, settings.Area == EnemyFireballSettings.AreaShape.SquareAhead ? AbyssEnemyAbility.GolemRock : context.Enemy.IsBoss && context.Enemy.gameObject.scene.name == "DungeonFloor01_Goblins" ? AbyssEnemyAbility.ShamanCross : AbyssEnemyAbility.Fireball), 1f, "Fireball");
             else
                 candidates.AddSpecial(this, EnemyAction.Wait(), 1f, "Whiff");
             return;
@@ -54,8 +54,12 @@ public class FireballRule : ICombatOption
             if (settings.Area == EnemyFireballSettings.AreaShape.SquareAhead)
             {
                 // Golem1 바위: 플레이어보다 시전자 쪽으로 한 칸 앞이 가운데인 3x3. 가운데를 첫 칸으로 넣는다(착지 이펙트 자리)
-                Vector3Int toward = enemy.CurrentCell - center;
-                center += new Vector3Int(System.Math.Sign(toward.x), System.Math.Sign(toward.y), 0);
+                // centerOnPlayer(Golem1 등가시)면 예고할 때의 플레이어 칸이 가운데다
+                if (!settings.CenterOnPlayer)
+                {
+                    Vector3Int toward = enemy.CurrentCell - center;
+                    center += new Vector3Int(System.Math.Sign(toward.x), System.Math.Sign(toward.y), 0);
+                }
                 AddSquare(enemy, center);
             }
             else
@@ -65,7 +69,9 @@ public class FireballRule : ICombatOption
                     EnemyTelegraph.AddIfWalkable(enemy, center + direction);
             }
 
-            EnemyController.SpawnEffect(settings.CastEffect, enemy.transform.position);
+            // 등가시 연출(Golem1)은 본체 그림이 예고를 보여 주므로 시전 이펙트를 쓰지 않는다
+            if (!enemy.SkillMotionDrawsSpell(out _))
+                EnemyController.SpawnEffect(settings.CastEffect, enemy.transform.position);
 
             // BeginTurn이 매 턴 1씩 줄이므로 +1: 예고한 턴 T 기준 T+N+1부터 다시 예고할 수 있다
             memory.FireballCooldownRemaining = settings.CooldownTurns + 1;
@@ -73,9 +79,21 @@ public class FireballRule : ICombatOption
         }
 
         // 실행 턴: 맞든 빗나가든 예고 중심 칸으로 불덩이가 날아가 떨어진다 (피해는 TakeTurn이 착지를 기다린 뒤)
+        // 등가시 연출(Golem1): 등에서 가시가 날아가 예고 중심에 떨어지고, 피해는 착지 뒤 (SpellHitLeadTime)
         if (enemy.MovementGrid != null && memory.TelegraphCells.Count > 0)
-            enemy.LaunchSpellMissile(settings.MissileEffect, settings.ImpactEffect,
-                enemy.MovementGrid.GetCellCenterWorld(memory.TelegraphCells[0]));
+        {
+            Vector3 target = enemy.MovementGrid.GetCellCenterWorld(memory.TelegraphCells[0]);
+            if (enemy.SkillMotionDrawsSpell(out BossSkillMotion motion))
+            {
+                float flight = motion.LaunchSpike(target);
+                if (chosen.Action.Type == EnemyActionType.SpellHit)
+                    enemy.SpellHitLeadTime = flight;
+            }
+            else
+            {
+                enemy.LaunchSpellMissile(settings.MissileEffect, settings.ImpactEffect, target);
+            }
+        }
 
         EnemyTelegraph.Clear(memory);
 

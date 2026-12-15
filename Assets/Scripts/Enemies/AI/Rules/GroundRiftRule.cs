@@ -11,6 +11,7 @@ using UnityEngine;
 //   그래서 도중에 예고가 지워져도(사망·전투 종료) 바로 다시 쓰지 않는다.
 public class GroundRiftRule : ICombatOption
 {
+    private static readonly List<Vector3> BladePoints = new(4);
     public bool TryDecide(in EnemyContext context, out EnemyAction action)
     {
         return CombatChoiceRule.DecideSingle(this, context, out action);
@@ -27,7 +28,7 @@ public class GroundRiftRule : ICombatOption
         if (memory.PendingWindUp == EnemyWindUp.GroundRift)
         {
             if (!memory.GroundRiftPlayerHit && CracksThisTurn(memory, settings, context.PlayerCell))
-                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale), 10f, "GroundRiftHit");
+                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale, AbyssEnemyAbility.GroundRift), 10f, "GroundRiftHit");
             else
                 candidates.AddSpecial(this, EnemyAction.Wait(), 10f, "GroundRiftCrack");
             return;
@@ -57,11 +58,15 @@ public class GroundRiftRule : ICombatOption
             memory.GroundRiftDirection = chosen.Action.TargetCell - context.Cell;
             memory.GroundRiftStep = 0;
             memory.GroundRiftPlayerHit = false;
-            int cells = TraceLine(enemy, memory.GroundRiftDirection, settings.Length, memory.TelegraphCells);
+            memory.GroundRiftCellSteps.Clear();
+            int cells = settings.SideLines
+                ? MarkThreeLines(enemy, memory.GroundRiftDirection, settings, memory)
+                : TraceLine(enemy, memory.GroundRiftDirection, settings.Length, memory.TelegraphCells);
             int crackTurns = (cells + settings.CellsPerTurn - 1) / settings.CellsPerTurn;
             memory.GroundRiftCooldownRemaining = crackTurns + settings.CooldownTurns + 1;
 
-            EnemyController.SpawnEffect(settings.CastEffect, enemy.transform.position, enemy.transform.position, Color.white);
+            if (!enemy.SkillMotionDrawsSpell(out _))
+                EnemyController.SpawnEffect(settings.CastEffect, enemy.transform.position, enemy.transform.position, Color.white);
             GameSfx.PlayFrom(SfxId.Telegraph, enemy);
             return;
         }
@@ -70,16 +75,32 @@ public class GroundRiftRule : ICombatOption
         if (chosen.Action.Type == EnemyActionType.SpellHit)
             memory.GroundRiftPlayerHit = true;
 
-        int count = Mathf.Min(settings.CellsPerTurn, memory.TelegraphCells.Count);
-        for (int i = 0; i < count; i++)
+        int count = CellsThisTurn(memory, settings);
+        if (enemy.MovementGrid != null && enemy.SkillMotionDrawsSpell(out BossSkillMotion motion))
         {
-            if (enemy.MovementGrid != null)
+            // 돌칼날 연출(Golem4): 칸마다 진행축에 맞는 솟는 칼날. 피해 표시는 칼날이 가장 높이 솟는 순간으로 늦춘다
+            BladePoints.Clear();
+            for (int i = 0; i < count; i++)
+                BladePoints.Add(enemy.MovementGrid.GetCellCenterWorld(memory.TelegraphCells[i]));
+            float peak = motion.PlayBladeCracks(BladePoints, memory.GroundRiftDirection, memory.GroundRiftStep == 0,
+                count == memory.TelegraphCells.Count);
+            if (chosen.Action.Type == EnemyActionType.SpellHit)
+                enemy.SpellHitLeadTime = peak;
+        }
+        else
+        {
+            for (int i = 0; i < count; i++)
             {
-                Vector3 point = enemy.MovementGrid.GetCellCenterWorld(memory.TelegraphCells[i]);
-                EnemyController.SpawnEffect(settings.CrackEffect, point, point, Color.white);
+                if (enemy.MovementGrid != null)
+                {
+                    Vector3 point = enemy.MovementGrid.GetCellCenterWorld(memory.TelegraphCells[i]);
+                    EnemyController.SpawnEffect(settings.CrackEffect, point, point, Color.white);
+                }
             }
         }
         memory.TelegraphCells.RemoveRange(0, count);
+        if (memory.GroundRiftCellSteps.Count >= count)
+            memory.GroundRiftCellSteps.RemoveRange(0, count);
         memory.TelegraphVersion++;
         memory.GroundRiftStep += count;
         GameSfx.PlayFrom(SfxId.FireballImpact, enemy);
@@ -91,7 +112,7 @@ public class GroundRiftRule : ICombatOption
     // 이번 턴에 갈라질 칸(남은 예고의 앞 cellsPerTurn칸)에 cell이 있는지
     public static bool CracksThisTurn(EnemyMemory memory, GroundRiftSettings settings, Vector3Int cell)
     {
-        int count = Mathf.Min(settings.CellsPerTurn, memory.TelegraphCells.Count);
+        int count = CellsThisTurn(memory, settings);
         for (int i = 0; i < count; i++)
         {
             if (memory.TelegraphCells[i] == cell)
@@ -99,6 +120,50 @@ public class GroundRiftRule : ICombatOption
         }
 
         return false;
+    }
+
+    // 이번 턴에 갈라질 칸 수 (남은 예고의 앞쪽). 한 줄이면 cellsPerTurn칸,
+    // 세 줄이면 남은 칸 중 가장 가까운 단계부터 cellsPerTurn단계 안의 칸 전부 (세 줄이 같은 거리만큼 함께 진행)
+    public static int CellsThisTurn(EnemyMemory memory, GroundRiftSettings settings)
+    {
+        List<int> steps = memory.GroundRiftCellSteps;
+        int total = memory.TelegraphCells.Count;
+        if (steps.Count != total || total == 0)
+            return Mathf.Min(settings.CellsPerTurn, total);
+
+        int last = steps[0] + settings.CellsPerTurn - 1;
+        int count = 0;
+        while (count < total && steps[count] <= last)
+            count++;
+        return count;
+    }
+
+    // 세 줄: 가운데 줄 + 진행 방향에 수직(대각이면 대각 기준)으로 gap칸 떨어진 양옆 줄. 줄마다 걸을 수 없는 칸에서 끊긴다.
+    // 예고 칸은 단계 순서(1단계 세 줄 → 2단계 세 줄 …)로 넣는다. 가장 긴 줄의 칸 수를 돌려준다(진행 턴 수 계산용)
+    public static int MarkThreeLines(EnemyController enemy, Vector3Int direction, GroundRiftSettings settings, EnemyMemory memory)
+    {
+        Vector3Int side = new Vector3Int(-direction.y, direction.x, 0) * settings.SideLineGap;
+        Vector3Int[] origins = { enemy.CurrentCell, enemy.CurrentCell + side, enemy.CurrentCell - side };
+        bool[] open = { true, true, true };
+        int longest = 0;
+        for (int step = 1; step <= settings.Length; step++)
+        {
+            for (int line = 0; line < origins.Length; line++)
+            {
+                if (!open[line])
+                    continue;
+                Vector3Int cell = origins[line] + direction * step;
+                if (!DungeonCellRules.IsWalkable(cell, enemy.Floor, enemy.Walls))
+                {
+                    open[line] = false;
+                    continue;
+                }
+                memory.TelegraphCells.Add(cell);
+                memory.GroundRiftCellSteps.Add(step);
+                longest = Mathf.Max(longest, step);
+            }
+        }
+        return longest;
     }
 
     // 상하좌우·대각 일직선이면 8방향 단위 방향을 돌려준다

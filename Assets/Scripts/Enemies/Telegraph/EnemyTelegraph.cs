@@ -9,17 +9,20 @@ public static class EnemyTelegraph
     public static void Begin(EnemyMemory memory, EnemyWindUp kind)
     {
         memory.PendingWindUp = kind;
+        memory.TelegraphHidden = false;
         memory.TelegraphCells.Clear();
         memory.TelegraphVersion++;
     }
 
     public static void Clear(EnemyMemory memory)
     {
+        memory.GroundRiftCellSteps.Clear();
         // 이미 비어 있으면 아무것도 하지 않는다 (평상시 매 턴 불려도 표시를 다시 그리지 않음)
         if (memory.PendingWindUp == EnemyWindUp.None && memory.TelegraphCells.Count == 0)
             return;
 
         memory.PendingWindUp = EnemyWindUp.None;
+        memory.TelegraphHidden = false;
         memory.TelegraphCells.Clear();
         memory.TelegraphVersion++;
     }
@@ -31,7 +34,7 @@ public static class EnemyTelegraph
         if (memory.PendingWindUp == EnemyWindUp.Charge && enemy.TryGetSettings(out ChargeSettings charge))
         {
             memory.TelegraphCells.Clear();
-            ChargeRule.AddChargeLine(enemy, memory.WindUpDirection, charge.MaxChargeCells);
+            ChargeRule.AddChargeTelegraph(enemy, charge);
         }
         else if (memory.PendingWindUp == EnemyWindUp.Thrust || memory.PendingWindUp == EnemyWindUp.CrushingBlow)
         {
@@ -54,6 +57,18 @@ public static class EnemyTelegraph
         for (int i = 0; i < memory.TelegraphCells.Count; i++)
         {
             if (memory.TelegraphCells[i] == cell)
+                return true;
+        }
+
+        return false;
+    }
+
+    // 살아 있는 적 중 누구라도 이 칸을 예고하고 있으면 참 (전투 중 자동 이동이 예고 칸 앞에서 멈출 때)
+    public static bool IsTelegraphedByAnyEnemy(Vector3Int cell)
+    {
+        foreach (EnemyController enemy in EnemyController.AllEnemies)
+        {
+            if (enemy != null && !enemy.IsDead && !enemy.Memory.TelegraphHidden && Contains(enemy.Memory, cell))
                 return true;
         }
 

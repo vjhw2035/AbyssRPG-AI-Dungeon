@@ -10,6 +10,8 @@ using UnityEngine;
 //   다음 턴에 플레이어가 그 칸 안이면 마법 피해(EnemyController.ExecuteSpellHit), 아니면 헛친다. 플레이어만 맞는다.
 //   떨어질 때: 화면 안·시야 안 예고 칸 전부(상한 maxImpactEffects)에 칸마다 0 ~ maxImpactDelay초 늦춰 이펙트를 내고,
 //   첫 돌에 화면을 흔든다(CameraFollow.Shake). 이펙트는 보이기만 하고 피해 판정과 관계없다.
+//   보스 연출(RockfallSettings.bossMotion, Golem2): 모든 착지와 피해를 impactLead초 늦추고, 그동안 BossSkillMotion이
+//   발구르기(흔들기는 내려찍는 순간)·공중 낙석·굵은 바위(착지 칸 몇 곳, 착지 시각에 맞춰 낙하)를 재생한다. 판정은 같다.
 public class RockfallRule : ICombatOption
 {
     // 턴마다 새로 만들지 않고 재사용한다 (적의 턴은 한 마리씩 진행). 반경 15까지 늘지 않는 크기
@@ -18,6 +20,8 @@ public class RockfallRule : ICombatOption
     // 떨어지는 이펙트 목록 (예고 칸 목록은 바로 지워지므로 복사해 둔다). 늦춤 순서로 정렬
     private static readonly List<Vector3Int> VisibleCells = new(31 * 31);
     private static readonly List<Impact> Impacts = new(64);
+    private static readonly List<Vector3> ChunkPoints = new(8);
+    private static readonly List<float> ChunkDelays = new(8);
     private static readonly System.Comparison<Impact> ByDelay = (a, b) => a.delay.CompareTo(b.delay);
     private static EnemyController impactRunner;
     private static Coroutine impactRoutine;
@@ -44,7 +48,7 @@ public class RockfallRule : ICombatOption
         if (memory.PendingWindUp == EnemyWindUp.Rockfall)
         {
             if (EnemyTelegraph.Contains(memory, context.PlayerCell))
-                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale), 1f, "Rockfall");
+                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale, AbyssEnemyAbility.Rockfall), 1f, "Rockfall");
             else
                 candidates.AddSpecial(this, EnemyAction.Wait(), 1f, "RockfallMiss");
             return;
@@ -80,7 +84,11 @@ public class RockfallRule : ICombatOption
             return;
         }
 
-        PlayImpacts(enemy, settings, chosen.Action.Type == EnemyActionType.SpellHit);
+        bool hit = chosen.Action.Type == EnemyActionType.SpellHit;
+        if (hit) PresentationCombatSettings.MarkRockfall(enemy);
+        // 피해도 첫 착지와 같은 순간으로 늦춘다 (보스 연출을 켠 적만)
+        enemy.SpellHitLeadTime = hit && settings.BossMotion ? settings.ImpactLead : 0f;
+        PlayImpacts(enemy, settings, hit);
         EnemyTelegraph.Clear(memory);
 
         if (chosen.Action.Type == EnemyActionType.Wait)
@@ -160,30 +168,67 @@ public class RockfallRule : ICombatOption
         return player != null && player.TryGetComponent(out StunnedStatus stunned) && stunned.TurnsLeft > 0;
     }
 
+    // 이번 낙석의 착지 시각(초, 정렬됨)과 굵은 바위 착지 위치·시각. 테스트·연출이 읽는다
+    public static IReadOnlyList<Vector3> ChunkLandingPoints => ChunkPoints;
+    public static IReadOnlyList<float> ChunkLandingDelays => ChunkDelays;
+    public static float ImpactDelayAt(int index) => Impacts[index].delay;
+    public static int ImpactCount => Impacts.Count;
+
     // 이펙트 목록을 만들고 코루틴 하나(시전자에서 시작)로 늦춰 재생한다. 맞았으면 플레이어 칸에 바로 하나.
+    // 보스 연출이 켜져 있으면 모든 착지를 impactLead만큼 늦추고 BossSkillMotion에 발구르기·바위를 맡긴다
     private static void PlayImpacts(EnemyController enemy, RockfallSettings settings, bool hitPlayer)
     {
-        List<Vector3Int> cells = enemy.Memory.TelegraphCells;
-        if (enemy.MovementGrid == null || settings.ImpactEffect == null || cells.Count == 0)
+        if (!BuildImpacts(enemy, settings, hitPlayer))
             return;
 
-        if (impactRunner != null && impactRoutine != null)
-            impactRunner.StopCoroutine(impactRoutine);
-        Impacts.Clear();
-
-        if (hitPlayer && enemy.Player != null)
-            Impacts.Add(new Impact { point = enemy.MovementGrid.GetCellCenterWorld(enemy.Player.CurrentCell), delay = 0f });
-
-        Camera view = enemy.Player != null ? enemy.Player.MovementCamera : null;
-        PickImpactCells(cells, enemy.MovementGrid, view, Object.FindAnyObjectByType<FogOfWar>(), settings.MaxImpactEffects, VisibleCells);
-        foreach (Vector3Int cell in VisibleCells)
-            Impacts.Add(new Impact { point = enemy.MovementGrid.GetCellCenterWorld(cell), delay = Random.Range(0f, settings.MaxImpactDelay) });
+        bool motionShakes = false;
+        if (settings.BossMotion && enemy.TryGetSettings(out BossSkillMotion motion))
+            motionShakes = motion.PlayRockfall(ChunkPoints, ChunkDelays, settings.ShakeDistance, settings.ShakeDuration);
 
         if (Impacts.Count == 0)
             return;
-        Impacts.Sort(ByDelay);
+        if (impactRunner != null && impactRoutine != null)
+            impactRunner.StopCoroutine(impactRoutine);
         impactRunner = enemy;
-        impactRoutine = enemy.StartCoroutine(PlayDelayed(settings));
+        impactRoutine = enemy.StartCoroutine(PlayDelayed(settings, !motionShakes));
+    }
+
+    // 착지 목록(Impacts)과 굵은 바위 목록을 만든다. 만들 것이 없으면 false
+    public static bool BuildImpacts(EnemyController enemy, RockfallSettings settings, bool hitPlayer)
+    {
+        Impacts.Clear();
+        ChunkPoints.Clear();
+        ChunkDelays.Clear();
+        List<Vector3Int> cells = enemy.Memory.TelegraphCells;
+        if (enemy.MovementGrid == null || settings.ImpactEffect == null || cells.Count == 0)
+            return false;
+
+        float lead = settings.BossMotion ? settings.ImpactLead : 0f;
+        if (hitPlayer && enemy.Player != null)
+            Impacts.Add(new Impact { point = enemy.MovementGrid.GetCellCenterWorld(enemy.Player.CurrentCell), delay = lead });
+
+        Camera view = enemy.Player != null ? enemy.Player.MovementCamera : null;
+        PickImpactCells(cells, enemy.MovementGrid, view, Object.FindAnyObjectByType<FogOfWar>(), settings.MaxImpactEffects, VisibleCells);
+        int chunkStep = settings.ChunkCount > 0 ? Mathf.Max(1, VisibleCells.Count / settings.ChunkCount) : 0;
+        for (int i = 0; i < VisibleCells.Count; i++)
+        {
+            var impact = new Impact
+            {
+                point = enemy.MovementGrid.GetCellCenterWorld(VisibleCells[i]),
+                delay = lead + Random.Range(0f, settings.MaxImpactDelay)
+            };
+            Impacts.Add(impact);
+
+            // 굵은 바위: 보이는 예고 칸 중 고르게 몇 곳만 (안전 칸은 예고 칸이 아니라 자연히 빠진다)
+            if (settings.BossMotion && chunkStep > 0 && i % chunkStep == 0 && ChunkPoints.Count < settings.ChunkCount)
+            {
+                ChunkPoints.Add(impact.point);
+                ChunkDelays.Add(impact.delay);
+            }
+        }
+
+        Impacts.Sort(ByDelay);
+        return true;
     }
 
     // 예고 칸 중 카메라 화면 안이면서 안개로 보이는 칸(F8 전체 보기면 모두)만 result에 넣는다.
@@ -221,7 +266,7 @@ public class RockfallRule : ICombatOption
         result.RemoveRange(max, count - max);
     }
 
-    private static IEnumerator PlayDelayed(RockfallSettings settings)
+    private static IEnumerator PlayDelayed(RockfallSettings settings, bool shakeOnFirst)
     {
         float startTime = Time.time;
         int next = 0;
@@ -232,7 +277,7 @@ public class RockfallRule : ICombatOption
             {
                 Vector3 point = Impacts[next].point;
                 EnemyController.SpawnEffect(settings.ImpactEffect, point, point, Color.white);
-                if (next == 0)
+                if (next == 0 && shakeOnFirst)
                     Shake(settings);
                 next++;
             }

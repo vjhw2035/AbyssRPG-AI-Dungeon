@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 // DungeonBuilder generates the map in Awake, this component spawns entities in Start.
@@ -186,7 +186,7 @@ public class DungeonEntityPlacer : MonoBehaviour
         EnemyPack pack = new();
         int count = 0;
         bool spread = spreadSpacing > 0;
-        List<Vector3Int> cells = spread ? SpreadCells(bounds, size) : NearestFreeCells(anchor, bounds, size);
+        List<Vector3Int> cells = spread ? PresentationSpreadCells(anchor, bounds, size) : NearestFreeCells(anchor, bounds, size);
 
         foreach (Vector3Int cell in cells)
         {
@@ -204,6 +204,62 @@ public class DungeonEntityPlacer : MonoBehaviour
     }
 
     // 방 안의 빈 칸 중에서 서로 최대한 멀리(구석 쪽으로), spreadSpacing칸 이상 떨어지게 count개를 고른다
+    // Dungeon 3: compact independent monsters. Dungeon 4: two spatial clusters, without pack aggro.
+    private List<Vector3Int> PresentationSpreadCells(Vector3Int anchor, RectInt bounds, int count)
+    {
+        string scene = gameObject.scene.name;
+        if (scene != "DungeonFloor03_Golems" && scene != "DungeonFloor04_Desert") return SpreadCells(bounds, count);
+        bool desert = scene == "DungeonFloor04_Desert";
+        var connected = NearestFreeCells(anchor, bounds, bounds.width * bounds.height);
+        var options = new List<Vector3Int>();
+        foreach (var cell in connected)
+            if (cell.x > bounds.xMin && cell.x < bounds.xMax-1 && cell.y > bounds.yMin && cell.y < bounds.yMax-1 && IsWalkable(cell)) options.Add(cell);
+        if (options.Count < count) options = connected;
+        var chosen = new List<Vector3Int>();
+        if (options.Count == 0) return chosen;
+        Vector3Int first = options[0];
+        AddLocal(first, desert ? Mathf.Min(2,count) : count, options, chosen);
+        if (chosen.Count < count)
+        {
+            // Keep both groups compact and maximize the closest member-to-member distance.
+            List<Vector3Int> bestGroup = null;
+            int bestGap = -1;
+            foreach (var cell in options)
+            {
+                if (chosen.Contains(cell)) continue;
+                var trial = new List<Vector3Int>(chosen);
+                AddLocal(cell, count, options, trial);
+                if (trial.Count != count) continue;
+                int gap = int.MaxValue;
+                for (int a = 0; a < chosen.Count; a++)
+                    for (int b = chosen.Count; b < trial.Count; b++)
+                        gap = Mathf.Min(gap, EnemyController.GridDistance(chosen[a], trial[b]));
+                if (gap > bestGap)
+                {
+                    bestGap = gap;
+                    bestGroup = trial;
+                }
+            }
+            if (bestGroup != null) chosen = bestGroup;
+            else AddLocal(first, count, options, chosen);
+        }
+        return chosen;
+    }
+    private static void AddLocal(Vector3Int center, int desired, List<Vector3Int> options, List<Vector3Int> chosen)
+    {
+        while (chosen.Count < desired)
+        {
+            bool found=false; Vector3Int best=default; float score=float.MaxValue;
+            foreach (var cell in options)
+            {
+                if (chosen.Contains(cell)) continue;
+                float value=EnemyController.GridDistance(center,cell)+Random.value*.35f;
+                if (value < score) { found=true; best=cell; score=value; }
+            }
+            if (!found) break;
+            chosen.Add(best);
+        }
+    }
     private List<Vector3Int> SpreadCells(RectInt bounds, int count)
     {
         List<Vector3Int> candidates = new();

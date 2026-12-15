@@ -12,7 +12,8 @@ public enum EnemyActionType
     Summon,   // 소환: 예고 칸마다 해골을 소환한다 (EnemyController.ExecuteSummon)
     LifeDrain, // 생명력 흡수: 플레이어에게 피해를 주고 준 만큼 회복한다 (DamageScale = 배율)
     SpellHit,  // 마법 피해: 명중 판정 없이 공격력 × DamageScale 피해 (EnemyController.ExecuteSpellHit)
-    PackHeal   // 치유 주술: 자기와 반경 안 무리원을 회복한다 (EnemyController.ExecutePackHeal)
+    PackHeal,  // 치유 주술: 자기와 반경 안 무리원을 회복한다 (EnemyController.ExecutePackHeal)
+    HeavyPunch // 강펀치 실행: TargetCell = 착탄점, HitCount 1이면 플레이어가 피해 칸 안 (일반 강타, 공격력 × DamageScale)
 }
 
 // 규칙이 고른 이번 턴의 행동. 실행은 EnemyController가 한다 (보이면 애니메이션, 안 보이면 즉시).
@@ -27,15 +28,19 @@ public readonly struct EnemyAction
     // 근접 공격의 타격 횟수와 타격당 공격력 배율 (쌍검 등)
     public int HitCount { get; }
     public float DamageScale { get; }
+    public AbyssEnemyAbility Ability { get; }
+    public bool SpecialMelee { get; }
 
     private EnemyAction(EnemyActionType type, Vector3Int targetCell, bool recheckDetection,
-        int hitCount = 1, float damageScale = 1f)
+        int hitCount = 1, float damageScale = 1f, AbyssEnemyAbility ability = AbyssEnemyAbility.GenericMagic, bool specialMelee = false)
     {
         Type = type;
         TargetCell = targetCell;
         RecheckDetection = recheckDetection;
         HitCount = hitCount;
         DamageScale = damageScale;
+        Ability = ability;
+        SpecialMelee = specialMelee;
     }
 
     public static EnemyAction Wait(bool recheckDetection = false)
@@ -48,9 +53,9 @@ public readonly struct EnemyAction
         return new EnemyAction(EnemyActionType.Move, cell, recheckDetection);
     }
 
-    public static EnemyAction MeleeAttack(int hitCount = 1, float damageScale = 1f)
+    public static EnemyAction MeleeAttack(int hitCount = 1, float damageScale = 1f, bool specialMelee = false)
     {
-        return new EnemyAction(EnemyActionType.MeleeAttack, Vector3Int.zero, false, hitCount, damageScale);
+        return new EnemyAction(EnemyActionType.MeleeAttack, Vector3Int.zero, false, hitCount, damageScale, specialMelee: specialMelee);
     }
 
     public static EnemyAction Guard()
@@ -75,6 +80,11 @@ public readonly struct EnemyAction
         return new EnemyAction(EnemyActionType.Charge, stopCell, false, hitsPlayer ? 1 : 0, damageScale);
     }
 
+    public static EnemyAction HeavyPunch(Vector3Int target, bool hitsPlayer, float damageScale)
+    {
+        return new EnemyAction(EnemyActionType.HeavyPunch, target, false, hitsPlayer ? 1 : 0, damageScale);
+    }
+
     public static EnemyAction Summon()
     {
         return new EnemyAction(EnemyActionType.Summon, Vector3Int.zero, false);
@@ -85,9 +95,9 @@ public readonly struct EnemyAction
         return new EnemyAction(EnemyActionType.LifeDrain, Vector3Int.zero, false, 1, damageScale);
     }
 
-    public static EnemyAction SpellHit(float damageScale)
+    public static EnemyAction SpellHit(float damageScale, AbyssEnemyAbility ability = AbyssEnemyAbility.GenericMagic)
     {
-        return new EnemyAction(EnemyActionType.SpellHit, Vector3Int.zero, false, 1, damageScale);
+        return new EnemyAction(EnemyActionType.SpellHit, Vector3Int.zero, false, 1, damageScale, ability);
     }
 
     public static EnemyAction PackHeal()

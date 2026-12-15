@@ -32,6 +32,15 @@ public class GroundRiftSettings : MonoBehaviour
     [Tooltip("갈라지는 칸마다 재생할 균열 이펙트. 비우면 재생하지 않는다")]
     [SerializeField] private GameObject crackEffect;
 
+    [Header("세 줄 (Golem4)")]
+    [Tooltip("켜면 가운데 줄 + 진행 방향에 수직으로 sideLineGap칸 떨어진 양옆 줄 2개가 같은 길이로 함께 갈라진다 (줄 사이는 안전 칸). 끄면 한 줄")]
+    [SerializeField] private bool sideLines = false;
+
+    [Tooltip("양옆 줄이 가운데 줄에서 떨어진 칸 수 (대각 진행이면 대각 기준)")]
+    [SerializeField, Min(2)] private int sideLineGap = 2;
+
+    public bool SideLines => sideLines;
+    public int SideLineGap => sideLineGap;
     public float Chance => chance;
     public int MinRange => minRange;
     public int MaxRange => maxRange;

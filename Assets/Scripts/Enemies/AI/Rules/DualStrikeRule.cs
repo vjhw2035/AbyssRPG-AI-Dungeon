@@ -46,7 +46,8 @@ public class DualStrikeRule : ICombatOption
                 candidates.AddSpecial(this, EnemyAction.MoveTo(vertical), score, "MoveToCross");
         }
 
-        candidates.TryAddBasic(this, EnemyAction.MeleeAttack(1, settings.DamageScale), "Attack");
+        if (GridVision.HasLineOfSight(context.Cell, context.PlayerCell, enemy.Walls))
+            candidates.TryAddBasic(this, EnemyAction.MeleeAttack(1, settings.DamageScale), "Attack");
     }
 
     public void OnChosen(in EnemyContext context, in CombatCandidate chosen)

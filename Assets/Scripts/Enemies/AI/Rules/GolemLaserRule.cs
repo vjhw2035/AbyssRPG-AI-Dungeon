@@ -24,7 +24,7 @@ public class GolemLaserRule : ICombatOption
         if (memory.PendingWindUp == EnemyWindUp.GolemLaser)
         {
             if (EnemyTelegraph.Contains(memory, context.PlayerCell))
-                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale), 1f, "GolemLaser");
+                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale, AbyssEnemyAbility.GolemLaser), 1f, "GolemLaser");
             else
                 candidates.AddSpecial(this, EnemyAction.Wait(), 1f, "Whiff");
             return;
@@ -50,7 +50,8 @@ public class GolemLaserRule : ICombatOption
         {
             EnemyTelegraph.Begin(memory, EnemyWindUp.GolemLaser);
             TraceLine(enemy, chosen.Action.TargetCell, settings.MaxLineCells, memory.TelegraphCells);
-            EnemyController.SpawnEffect(settings.CastEffect, enemy.transform.position, enemy.transform.position, Color.white);
+            if (enemy.TryGetComponent(out GolemLaserVisual beam)) beam.BeginCharge(enemy, memory.TelegraphCells);
+            else EnemyController.SpawnEffect(settings.CastEffect, enemy.transform.position, enemy.transform.position, Color.white);
 
             // BeginTurn이 매 턴 1씩 줄이므로 +1: 예고한 턴 T 기준 T+N+1부터 다시 예고할 수 있다
             memory.GolemLaserCooldownRemaining = settings.CooldownTurns + 1;
@@ -58,7 +59,8 @@ public class GolemLaserRule : ICombatOption
         }
 
         // 발사 턴: 맞든 빗나가든 선 칸마다 이펙트가 터진다
-        if (enemy.MovementGrid != null)
+        if (enemy.TryGetComponent(out GolemLaserVisual beamView)) beamView.Fire(enemy, memory.TelegraphCells);
+        else if (enemy.MovementGrid != null)
         {
             for (int i = 0; i < memory.TelegraphCells.Count; i++)
             {

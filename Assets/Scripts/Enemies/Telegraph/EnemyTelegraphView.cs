@@ -41,7 +41,7 @@ public class EnemyTelegraphView : MonoBehaviour
             return;
 
         EnemyMemory memory = enemy.Memory;
-        bool show = enemy.IsRevealed && !enemy.IsDead &&
+        bool show = enemy.IsRevealed && !enemy.IsDead && !memory.TelegraphHidden &&
                     memory.TelegraphCells.Count > 0 && enemy.MovementGrid != null;
 
         if (!show)

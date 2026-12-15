@@ -22,7 +22,7 @@ public class LightningRule : ICombatOption
         if (memory.PendingWindUp == EnemyWindUp.Lightning)
         {
             if (EnemyTelegraph.Contains(memory, context.PlayerCell))
-                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale), 1f, "Lightning");
+                candidates.AddSpecial(this, EnemyAction.SpellHit(settings.DamageScale, AbyssEnemyAbility.Lightning), 1f, "Lightning");
             else
                 candidates.AddSpecial(this, EnemyAction.Wait(), 1f, "Whiff");
             return;

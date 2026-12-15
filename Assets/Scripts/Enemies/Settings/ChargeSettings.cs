@@ -26,6 +26,18 @@ public class ChargeSettings : MonoBehaviour
     [Tooltip("돌진이 빗나갔을 때 아무것도 못 하는 자기 턴 수")]
     [SerializeField, Min(0)] private int staggerTurns = 1;
 
+    [Tooltip("돌진 피해 폭 (1 또는 3칸). 3이면 가운데 줄 양옆 1칸도 예고·피해 칸이다. 보스는 가운데 줄로 달린다")]
+    [SerializeField, Range(1, 3)] private int width = 1;
+
+    [Tooltip("켜면 상하좌우 일직선이 아니어도 거리·시야선이 맞으면 플레이어 쪽 곧은 선(대각 걸음 포함)으로 돌진한다. 끄면 지금처럼 일직선만")]
+    [SerializeField] private bool aimAnyAngle = false;
+
+    [Tooltip("켜면(어느 각도 돌진만) 예고할 때 플레이어가 있던 칸의 1칸 뒤까지만 달린다 (최대 칸 수보다 짧으면). 예고·피해 띠도 그 길이까지")]
+    [SerializeField] private bool stopPastTarget = false;
+
+    [Tooltip("가운데 줄 앞 칸이 실제 벽 타일이라 멈췄을 때 아무것도 못 하는 자기 턴 수 (플레이어 반격 기회). 0이면 없음")]
+    [SerializeField, Min(0)] private int wallStaggerTurns = 0;
+
     [Tooltip("돌진이 빗나가 허덕이기 시작할 때 적 위치에 한 번 재생할 이펙트 (Prefabs/Effects/Debuffs/ParalyzeEffect). 비우면 재생하지 않는다")]
     [SerializeField] private GameObject staggerEffect;
 
@@ -55,6 +67,11 @@ public class ChargeSettings : MonoBehaviour
     public float DamageScale => damageScale;
     public int CooldownTurns => cooldownTurns;
     public int StaggerTurns => staggerTurns;
+    // 가운데 줄에서 옆으로 몇 칸까지 예고·피해 칸인지 (폭 1 → 0, 폭 3 → 1)
+    public int SideCells => (width - 1) / 2;
+    public int WallStaggerTurns => wallStaggerTurns;
+    public bool AimAnyAngle => aimAnyAngle;
+    public bool StopPastTarget => stopPastTarget;
     public GameObject StaggerEffect => staggerEffect;
     public GameObject HitEffect => hitEffect;
     public int StunTurns => stunTurns;
