@@ -1,7 +1,8 @@
 # AbyssRPG — 몬스터 AI · 절차적 던전 생성
 
 > 턴제 던전 탐험 RPG (Unity 6 · 캡스톤 디자인 팀 프로젝트)
-> **내 담당: 몬스터 AI, 던전 생성** (팀원 4명 중 1명)
+> **내 담당: 몬스터 AI, 던전 생성** (팀원 4명 중 1명)  
+> 실행 가능한 전체 게임 프로젝트는 [팀 저장소](https://github.com/SpatiumSte11a/ABYSS-RPG-Capstone-2026)에 있습니다.
 
 **[▶ itch.io에서 플레이 (Windows · macOS · 웹)](https://spatiumstella.itch.io/abyss-rpg)**
 
@@ -234,4 +235,4 @@ flowchart LR
 | `Assets/Scripts/Editor/` | 골렘 층 빌더, 층 연결 등 에디터 도구 |
 | `Assets/Scripts/Enemies/Editor/` · `Assets/Tests/EditMode/` | EditMode 테스트 |
 
-> 팀 프로젝트라 이 저장소에는 제가 작성한 코드만 담았습니다. 팀원의 Core 코드·씬·에셋이 없어 이 저장소만으로는 실행되지 않습니다. 코드 주석의 `_ai_work/…` 는 팀 내부 설계 문서 위치입니다. 구매 에셋과 다른 팀원의 코드는 포함하지 않았습니다. 일부 파일에는 팀 브랜치 머지로 들어온 팀원의 수정이 함께 들어 있습니다.
+> 팀 프로젝트라 이 저장소에는 제가 작성한 코드만 담았습니다. 팀원의 Core 코드·씬·에셋이 없어 이 저장소만으로는 실행되지 않습니다(전체 프로젝트는 [팀 저장소](https://github.com/SpatiumSte11a/ABYSS-RPG-Capstone-2026)). 코드 주석의 `_ai_work/…` 는 팀 내부 설계 문서 위치입니다. 구매 에셋과 다른 팀원의 코드는 포함하지 않았습니다. 일부 파일에는 팀 브랜치 머지로 들어온 팀원의 수정이 함께 들어 있습니다.
