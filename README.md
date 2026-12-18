@@ -6,6 +6,10 @@
 
 **[▶ itch.io에서 플레이 (Windows · macOS · 웹)](https://spatiumstella.itch.io/abyss-rpg)**
 
+![던전 생성 과정](docs/dungeon_generation.gif)
+
+*던전 생성 과정: 시작 방(S)에서 보스 방(B)까지 무작위 DFS로 메인 경로를 잡고, 곁가지를 붙인 뒤 방과 복도를 배치합니다.*
+
 ---
 
 ## 한눈에 보기
@@ -40,8 +44,6 @@ flowchart LR
     B -. "경로 실패 (최대 100회)" .-> A
     E -. "곁가지 실패" .-> B
 ```
-
-![던전 생성 과정](docs/dungeon_generation.gif)
 
 | 단계 | 방법 | 이유 |
 |---|---|---|
